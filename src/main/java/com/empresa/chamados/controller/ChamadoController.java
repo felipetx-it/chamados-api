@@ -2,14 +2,17 @@ package com.empresa.chamados.controller;
 
 import com.empresa.chamados.dto.ChamadoRequestDTO;
 import com.empresa.chamados.dto.ChamadoResponseDTO;
+import com.empresa.chamados.dto.ResumoStatus;
 import com.empresa.chamados.model.Chamado;
 import com.empresa.chamados.model.Prioridade;
-import com.empresa.chamados.model.ResumoStatus;
 import com.empresa.chamados.model.Status;
 import com.empresa.chamados.repository.ChamadoRepository;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -43,7 +46,7 @@ public class ChamadoController {
     // GET /chamados
     @GetMapping
     public List<ChamadoResponseDTO> listar() {
-        return repository.findAll().stream()
+        return repository.findAll(Sort.by(Sort.Direction.ASC, "id")).stream()
                 .map(ChamadoResponseDTO::fromEntity)
                 .toList();
     }
@@ -144,6 +147,12 @@ public class ChamadoController {
         return ResponseEntity.noContent().build();
     }
 
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<Map<String, String>> corpoInvalido(HttpMessageNotReadableException ex) {
+        return ResponseEntity.badRequest().body(Map.of(
+                "erro", "Corpo da requisição inválido. Verifique o JSON e os valores de 'prioridade' (BAIXA, MEDIA, ALTA) e 'status' (ABERTO, EM_ANDAMENTO, RESOLVIDO)."));
+    }
+
     private ResponseEntity<?> naoEncontrado(Long id) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND)
                 .body(Map.of("erro", "Chamado " + id + " não encontrado."));
@@ -162,8 +171,12 @@ public class ChamadoController {
         chamado.setTitulo(dto.titulo().trim());
         chamado.setSolicitante(dto.solicitante().trim());
         chamado.setSetor(dto.setor().trim());
-        chamado.setPrioridade(dto.prioridade() != null ? dto.prioridade() : Prioridade.BAIXA);
-        chamado.setStatus(dto.status() != null ? dto.status() : Status.ABERTO);
+        chamado.setPrioridade(dto.prioridade() != null
+                ? dto.prioridade()
+                : (chamado.getPrioridade() != null ? chamado.getPrioridade() : Prioridade.BAIXA));
+        chamado.setStatus(dto.status() != null
+                ? dto.status()
+                : (chamado.getStatus() != null ? chamado.getStatus() : Status.ABERTO));
         return chamado;
     }
 }

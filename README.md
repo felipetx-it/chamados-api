@@ -89,12 +89,12 @@ chamados-api
     │   │   └── ChamadoController.java        # endpoints REST (CRUD)
     │   ├── dto
     │   │   ├── ChamadoRequestDTO.java        # entrada (POST/PUT)
-    │   │   └── ChamadoResponseDTO.java       # saída (respostas)
+    │   │   ├── ChamadoResponseDTO.java       # saída (respostas)
+    │   │   └── ResumoStatus.java             # DTO do resumo por status
     │   ├── model
     │   │   ├── Chamado.java                  # entidade JPA (@Entity)
     │   │   ├── Prioridade.java
-    │   │   ├── Status.java
-    │   │   └── ResumoStatus.java             # DTO do resumo por status
+    │   │   └── Status.java
     │   └── repository
     │       └── ChamadoRepository.java        # Spring Data JPA
     └── resources
@@ -187,6 +187,8 @@ evidências (request, código HTTP, resposta e explicação).
   { "id": 10, "titulo": "Instalação de impressora nova",         "solicitante": "Beatriz Mendes", "setor": "RH",            "prioridade": "BAIXA", "status": "EM_ANDAMENTO" }
 ]
 ```
+![teste1.png](images/teste1.png)
+
 
 **Explicação:** retorna os 10 chamados gravados no PostgreSQL, em ordem de ID.
 
@@ -199,6 +201,7 @@ evidências (request, código HTTP, resposta e explicação).
 ```json
 { "id": 1, "titulo": "Computador não liga", "solicitante": "João Silva", "setor": "TI", "prioridade": "ALTA", "status": "ABERTO" }
 ```
+![teste2.png](images/teste2.png)
 
 **Explicação:** consulta um único registro pelo ID usando `repository.findById`.
 
@@ -214,6 +217,7 @@ evidências (request, código HTTP, resposta e explicação).
   { "id": 7, "titulo": "Configuração de e-mail", "solicitante": "Ricardo Alves", "setor": "Financeiro", "prioridade": "MEDIA", "status": "EM_ANDAMENTO" }
 ]
 ```
+![teste3.png](images/teste3.png)
 
 **Explicação:** `findBySetorIgnoreCase` — `financeiro` (minúsculo) encontra `Financeiro`.
 
@@ -231,6 +235,7 @@ evidências (request, código HTTP, resposta e explicação).
   { "id": 9, "titulo": "Reset de senha do ERP",       "solicitante": "Marcos Oliveira","setor": "Vendas", "prioridade": "ALTA", "status": "RESOLVIDO" }
 ]
 ```
+![teste4.png](images/teste4.png)
 
 **Explicação:** `findByPrioridade` com o enum convertido de `alta` → `ALTA`.
 
@@ -247,6 +252,7 @@ evidências (request, código HTTP, resposta e explicação).
   { "id": 10, "titulo": "Instalação de impressora nova",         "solicitante": "Beatriz Mendes","setor": "RH",             "prioridade": "BAIXA", "status": "EM_ANDAMENTO" }
 ]
 ```
+![teste5.png](images/teste5.png)
 
 **Explicação:** `findByTituloContainingIgnoreCase` — busca parcial e case-insensitive.
 
@@ -263,6 +269,7 @@ evidências (request, código HTTP, resposta e explicação).
   { "id": 4, "titulo": "Acesso bloqueado ao sistema", "solicitante": "Ana Lima",     "setor": "RH", "prioridade": "ALTA", "status": "ABERTO" }
 ]
 ```
+![teste6.png](images/teste6.png)
 
 **Explicação:** `findByPrioridadeAndStatusNot(ALTA, RESOLVIDO)` — o chamado 9 (ALTA/resolvido) fica de fora.
 
@@ -275,6 +282,7 @@ evidências (request, código HTTP, resposta e explicação).
 ```json
 { "abertos": 4, "emAndamento": 3, "resolvidos": 3, "total": 10 }
 ```
+![teste7.png](images/teste7.png)
 
 **Explicação:** contagens via `countByStatus` + `count()`.
 
@@ -295,6 +303,7 @@ Content-Type: application/json
 ```json
 { "id": 11, "titulo": "Impressora do RH sem conexão", "solicitante": "Lucas Ferreira", "setor": "RH", "prioridade": "ALTA", "status": "ABERTO" }
 ```
+![teste 8.png](images/teste%208.png)
 
 **Explicação:** o `ChamadoRequestDTO` é convertido em entidade, salvo no banco (ID gerado) e devolvido como `ChamadoResponseDTO` com 201.
 
@@ -316,6 +325,8 @@ Content-Type: application/json
 { "id": 11, "titulo": "Impressora do RH resolvida", "solicitante": "Lucas Ferreira", "setor": "RH", "prioridade": "MEDIA", "status": "RESOLVIDO" }
 ```
 
+![teste9.png](images/teste9.png)
+
 **Explicação:** carrega o registro existente, altera os campos e salva — o mesmo ID, sem criar outro.
 
 ---
@@ -328,6 +339,8 @@ Content-Type: application/json
 { "id": 11, "titulo": "Impressora do RH resolvida", "solicitante": "Lucas Ferreira", "setor": "RH", "prioridade": "MEDIA", "status": "RESOLVIDO" }
 ```
 
+![teste10.png](images/teste10.png)
+
 **Explicação:** confirma que a alteração foi persistida.
 
 ---
@@ -335,6 +348,8 @@ Content-Type: application/json
 ### Teste 11 — Excluir um chamado (DELETE)
 
 **Requisição:** `DELETE /chamados/11` → **HTTP 204 No Content**
+
+![teste11.png](images/teste11.png)
 
 **Explicação:** `repository.deleteById` remove o registro; resposta sem corpo (204).
 
@@ -348,17 +363,29 @@ Content-Type: application/json
 { "erro": "Chamado 11 não encontrado." }
 ```
 
+![teste12.png](images/teste12.png)
+
 **Explicação:** o registro não existe mais.
 
 ---
 
 ### Teste 13 — PUT em ID inexistente
 
-**Requisição:** `PUT /chamados/999` → **HTTP 404**
+**Requisição:**
+```http
+PUT /chamados/999
+Content-Type: application/json
+```
+```json
+{ "titulo": "Teste inexistente", "solicitante": "Lucas Ferreira", "setor": "RH", "prioridade": "MEDIA", "status": "ABERTO" }
+```
 
+**Resposta:** **HTTP 404 Not Found**
 ```json
 { "erro": "Chamado 999 não encontrado." }
 ```
+
+![teste13.png](images/teste13.png)
 
 **Explicação:** atualização de ID inexistente retorna 404.
 
@@ -372,6 +399,8 @@ Content-Type: application/json
 { "erro": "Chamado 999 não encontrado." }
 ```
 
+![teste14.png](images/teste14.png)
+
 **Explicação:** exclusão de ID inexistente retorna 404.
 
 ---
@@ -382,15 +411,21 @@ Content-Type: application/json
 
 ```http
 POST /chamados
+Content-Type: application/json
 ```
 ```json
 { "titulo": "Chamado persistente de teste", "solicitante": "Teste Persistencia", "setor": "TI", "prioridade": "ALTA", "status": "ABERTO" }
 ```
 
-Resposta **HTTP 201**, `id = 12`.
+**Resposta:** **HTTP 201 Created**
+```json
+{ "id": 12, "titulo": "Chamado persistente de teste", "solicitante": "Teste Persistencia", "setor": "TI", "prioridade": "ALTA", "status": "ABERTO" }
+```
+
+![teste15-1.png](images/teste15-1.png)
 
 2. A API foi **encerrada** e **reiniciada** (o PostgreSQL permaneceu no ar).
-3. Após o reinício, a consulta retornou o mesmo chamado:
+3. Após o reinício, a consulta retornou o mesmo chamado (**HTTP 200 OK**):
 
 ```http
 GET /chamados/12
@@ -399,11 +434,18 @@ GET /chamados/12
 { "id": 12, "titulo": "Chamado persistente de teste", "solicitante": "Teste Persistencia", "setor": "TI", "prioridade": "ALTA", "status": "ABERTO" }
 ```
 
-E o resumo após o reinício:
+![teste15-2.png](images/teste15-2.png)
 
+E o resumo após o reinício (**HTTP 200 OK**):
+
+```http
+GET /chamados/resumo
+```
 ```json
 { "abertos": 5, "emAndamento": 3, "resolvidos": 3, "total": 11 }
 ```
+
+![teste15-3.png](images/teste15-3.png)
 
 **Explicação:** o total passou a 11 (10 iniciais + o chamado 12; o 11 havia sido excluído), e o
 `DataInitializer` **não reinseriu** os 10 iniciais porque a tabela já não estava vazia. Isso prova
