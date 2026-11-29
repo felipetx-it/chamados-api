@@ -1,76 +1,69 @@
 package com.empresa.chamados.controller;
 
+import com.empresa.chamados.dto.ChamadoRequestDTO;
+import com.empresa.chamados.dto.ChamadoResponseDTO;
 import com.empresa.chamados.model.Chamado;
 import com.empresa.chamados.model.Prioridade;
 import com.empresa.chamados.model.ResumoStatus;
 import com.empresa.chamados.model.Status;
+import com.empresa.chamados.repository.ChamadoRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
 import java.net.URI;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicLong;
-import java.util.stream.Collectors;
 
-
-// Controller responsável por expor os endpoints REST de /chamados.
-
+/**
+ * Controller REST de /chamados.
+ *
+ * Agora todas as operações usam o {@link ChamadoRepository} (Spring Data JPA),
+ * que acessa o PostgreSQL. A conversão para/de JSON passa pelos DTOs.
+ */
 @RestController
 @RequestMapping("/chamados")
 public class ChamadoController {
 
-    private final List<Chamado> chamados = new ArrayList<>();
-    private final AtomicLong contador = new AtomicLong(0L);
+    private final ChamadoRepository repository;
 
-    public ChamadoController() {
-        // Chamados
-        adicionar(1L, "Computador não liga", "João Silva", "TI", Prioridade.ALTA, Status.ABERTO);
-        adicionar(2L, "Impressora sem toner", "Maria Souza", "Financeiro", Prioridade.MEDIA, Status.ABERTO);
-        adicionar(3L, "Rede wifi instável", "Pedro Santos", "TI", Prioridade.ALTA, Status.EM_ANDAMENTO);
-        adicionar(4L, "Acesso bloqueado ao sistema", "Ana Lima", "RH", Prioridade.ALTA, Status.ABERTO);
-        adicionar(5L, "Atualização de software", "Carlos Pereira", "Comercial", Prioridade.BAIXA, Status.RESOLVIDO);
-        adicionar(6L, "Troca de mouse com defeito", "Fernanda Costa", "Operações", Prioridade.BAIXA, Status.RESOLVIDO);
-        adicionar(7L, "Configuração de e-mail", "Ricardo Alves", "Financeiro", Prioridade.MEDIA, Status.EM_ANDAMENTO);
-        adicionar(8L, "Impressora não imprime frente e verso", "Juliana Rocha", "Administrativo", Prioridade.MEDIA, Status.ABERTO);
-        adicionar(9L, "Reset de senha do ERP", "Marcos Oliveira", "Vendas", Prioridade.ALTA, Status.RESOLVIDO);
-        adicionar(10L, "Instalação de impressora nova", "Beatriz Mendes", "RH", Prioridade.BAIXA, Status.EM_ANDAMENTO);
-
-        contador.set(chamados.size());
-    }
-
-    private void adicionar(Long id, String titulo, String solicitante, String setor,
-                           Prioridade prioridade, Status status) {
-        chamados.add(new Chamado(id, titulo, solicitante, setor, prioridade, status));
+    public ChamadoController(ChamadoRepository repository) {
+        this.repository = repository;
     }
 
     // GET /chamados
     @GetMapping
-    public List<Chamado> listar() {
-        return new ArrayList<>(chamados);
+    public List<ChamadoResponseDTO> listar() {
+        return repository.findAll().stream()
+                .map(ChamadoResponseDTO::fromEntity)
+                .toList();
     }
 
     // GET /chamados/{id}
     @GetMapping("/{id}")
     public ResponseEntity<?> buscarPorId(@PathVariable Long id) {
-        return chamados.stream()
-                .filter(c -> c.getId().equals(id))
-                .findFirst()
-                .<ResponseEntity<?>>map(ResponseEntity::ok)
-                .orElseGet(() -> ResponseEntity.status(HttpStatus.NOT_FOUND)
-                        .body(Map.of("erro", "Chamado " + id + " não encontrado.")));
+        Chamado chamado = repository.findById(id).orElse(null);
+        if (chamado == null) {
+            return naoEncontrado(id);
+        }
+        return ResponseEntity.ok(ChamadoResponseDTO.fromEntity(chamado));
     }
 
     // GET /chamados/setor?nome=financeiro
     @GetMapping("/setor")
-    public List<Chamado> filtrarPorSetor(@RequestParam String nome) {
-        String alvo = nome.trim().toLowerCase(Locale.ROOT);
-        return chamados.stream()
-                .filter(c -> c.getSetor().trim().equalsIgnoreCase(alvo))
-                .collect(Collectors.toList());
+    public List<ChamadoResponseDTO> filtrarPorSetor(@RequestParam String nome) {
+        return repository.findBySetorIgnoreCase(nome.trim()).stream()
+                .map(ChamadoResponseDTO::fromEntity)
+                .toList();
     }
 
     // GET /chamados/prioridade?nivel=alta
@@ -83,63 +76,94 @@ public class ChamadoController {
             return ResponseEntity.badRequest().body(Map.of(
                     "erro", "Prioridade inválida: " + nivel + ". Use BAIXA, MEDIA ou ALTA."));
         }
-        List<Chamado> resultado = chamados.stream()
-                .filter(c -> c.getPrioridade() == prioridade)
-                .collect(Collectors.toList());
-        return ResponseEntity.ok(resultado);
+        return ResponseEntity.ok(repository.findByPrioridade(prioridade).stream()
+                .map(ChamadoResponseDTO::fromEntity)
+                .toList());
     }
 
     // GET /chamados/busca?texto=impressora
     @GetMapping("/busca")
-    public List<Chamado> buscarPorTitulo(@RequestParam String texto) {
-        String alvo = texto.trim().toLowerCase(Locale.ROOT);
-        return chamados.stream()
-                .filter(c -> c.getTitulo().toLowerCase(Locale.ROOT).contains(alvo))
-                .collect(Collectors.toList());
+    public List<ChamadoResponseDTO> buscarPorTitulo(@RequestParam String texto) {
+        return repository.findByTituloContainingIgnoreCase(texto.trim()).stream()
+                .map(ChamadoResponseDTO::fromEntity)
+                .toList();
     }
 
     // GET /chamados/criticos
     @GetMapping("/criticos")
-    public List<Chamado> criticos() {
-        return chamados.stream()
-                .filter(c -> c.getPrioridade() == Prioridade.ALTA && c.getStatus() != Status.RESOLVIDO)
-                .collect(Collectors.toList());
+    public List<ChamadoResponseDTO> criticos() {
+        return repository.findByPrioridadeAndStatusNot(Prioridade.ALTA, Status.RESOLVIDO).stream()
+                .map(ChamadoResponseDTO::fromEntity)
+                .toList();
     }
 
     // GET /chamados/resumo
     @GetMapping("/resumo")
     public ResumoStatus resumo() {
-        int abertos = (int) chamados.stream().filter(c -> c.getStatus() == Status.ABERTO).count();
-        int emAndamento = (int) chamados.stream().filter(c -> c.getStatus() == Status.EM_ANDAMENTO).count();
-        int resolvidos = (int) chamados.stream().filter(c -> c.getStatus() == Status.RESOLVIDO).count();
-        return new ResumoStatus(abertos, emAndamento, resolvidos, chamados.size());
+        int abertos = (int) repository.countByStatus(Status.ABERTO);
+        int emAndamento = (int) repository.countByStatus(Status.EM_ANDAMENTO);
+        int resolvidos = (int) repository.countByStatus(Status.RESOLVIDO);
+        int total = (int) repository.count();
+        return new ResumoStatus(abertos, emAndamento, resolvidos, total);
     }
 
     // POST /chamados
     @PostMapping
-    public ResponseEntity<?> cadastrar(@RequestBody Chamado novo) {
-        if (novo.getTitulo() == null || novo.getTitulo().isBlank()
-                || novo.getSolicitante() == null || novo.getSolicitante().isBlank()
-                || novo.getSetor() == null || novo.getSetor().isBlank()) {
-            return ResponseEntity.badRequest().body(Map.of(
-                    "erro", "Os campos 'titulo', 'solicitante' e 'setor' são obrigatórios."));
+    public ResponseEntity<?> cadastrar(@RequestBody ChamadoRequestDTO dto) {
+        String erro = validar(dto);
+        if (erro != null) {
+            return ResponseEntity.badRequest().body(Map.of("erro", erro));
         }
+        Chamado salvo = repository.save(montar(new Chamado(), dto));
+        URI location = URI.create("/chamados/" + salvo.getId());
+        return ResponseEntity.created(location).body(ChamadoResponseDTO.fromEntity(salvo));
+    }
 
-        novo.setTitulo(novo.getTitulo().trim());
-        novo.setSolicitante(novo.getSolicitante().trim());
-        novo.setSetor(novo.getSetor().trim());
-
-        if (novo.getPrioridade() == null) {
-            novo.setPrioridade(Prioridade.BAIXA);
+    // PUT /chamados/{id}
+    @PutMapping("/{id}")
+    public ResponseEntity<?> atualizar(@PathVariable Long id, @RequestBody ChamadoRequestDTO dto) {
+        Chamado existente = repository.findById(id).orElse(null);
+        if (existente == null) {
+            return naoEncontrado(id);
         }
-        if (novo.getStatus() == null) {
-            novo.setStatus(Status.ABERTO);
+        String erro = validar(dto);
+        if (erro != null) {
+            return ResponseEntity.badRequest().body(Map.of("erro", erro));
         }
+        Chamado salvo = repository.save(montar(existente, dto));
+        return ResponseEntity.ok(ChamadoResponseDTO.fromEntity(salvo));
+    }
 
-        novo.setId(contador.incrementAndGet());
-        chamados.add(novo);
+    // DELETE /chamados/{id}
+    @DeleteMapping("/{id}")
+    public ResponseEntity<?> excluir(@PathVariable Long id) {
+        if (!repository.existsById(id)) {
+            return naoEncontrado(id);
+        }
+        repository.deleteById(id);
+        return ResponseEntity.noContent().build();
+    }
 
-        URI location = URI.create("/chamados/" + novo.getId());
-        return ResponseEntity.created(location).body(novo);
+    private ResponseEntity<?> naoEncontrado(Long id) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(Map.of("erro", "Chamado " + id + " não encontrado."));
+    }
+
+    private String validar(ChamadoRequestDTO dto) {
+        if (dto.titulo() == null || dto.titulo().isBlank()
+                || dto.solicitante() == null || dto.solicitante().isBlank()
+                || dto.setor() == null || dto.setor().isBlank()) {
+            return "Os campos 'titulo', 'solicitante' e 'setor' são obrigatórios.";
+        }
+        return null;
+    }
+
+    private Chamado montar(Chamado chamado, ChamadoRequestDTO dto) {
+        chamado.setTitulo(dto.titulo().trim());
+        chamado.setSolicitante(dto.solicitante().trim());
+        chamado.setSetor(dto.setor().trim());
+        chamado.setPrioridade(dto.prioridade() != null ? dto.prioridade() : Prioridade.BAIXA);
+        chamado.setStatus(dto.status() != null ? dto.status() : Status.ABERTO);
+        return chamado;
     }
 }

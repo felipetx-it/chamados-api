@@ -1,14 +1,41 @@
 package com.empresa.chamados.model;
 
-// Representa um chamado de suporte técnico.
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
 
+/**
+ * Entidade JPA que representa um chamado de suporte técnico.
+ * Os dados são persistidos na tabela {@code chamados} do PostgreSQL.
+ */
+@Entity
+@Table(name = "chamados")
 public class Chamado {
 
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    @Column(nullable = false)
     private String titulo;
+
+    @Column(nullable = false)
     private String solicitante;
+
+    @Column(nullable = false)
     private String setor;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
     private Prioridade prioridade;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
     private Status status;
 
     public Chamado() {
